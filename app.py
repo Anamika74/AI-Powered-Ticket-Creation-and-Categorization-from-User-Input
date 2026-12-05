@@ -14,11 +14,7 @@ db.init_preferences_table()
 db.init_model_feedback_table() 
 @st.cache_resource
 def load_engine():
-    return ProfessionalTicketEngine(
-        bert_path="Kaggle Dataset/models/final_bert_model",
-        svm_path="Kaggle Dataset/models/svm_model.pkl",
-        tfidf_path="Kaggle Dataset/models/tfidf_vectorizer.pkl"
-    )
+    return ProfessionalTicketEngine(bundle_dir="models/ticket_classifier")
 engine = load_engine()
 
 # 2. Page Configuration & Styling
@@ -167,29 +163,30 @@ else:
         if st.button("Execute AI Triage", use_container_width=True):
             if t_title and t_desc:
                 with st.spinner("🤖 AI Analyzing..."):
-                    result = engine.process_ticket(t_desc)
-                    
-                    # Check for validation errors
+                    # Title and description together, as in the training tickets
+                    result = engine.process_ticket(f"{t_title}. {t_desc}")
+
                     if result.get('error'):
                         st.error(f"❌ {result['error']}")
                     else:
-                        # SAVE TO DB - only if not in "Requires Manual Review" status with very low confidence
-                        if result['confidence'] >= 20:  # Only save if somewhat relevant
-                            db.add_ticket(st.session_state.user_id, st.session_state.user_name, t_title, t_desc, result['category'], result['urgency'])
-                            
-                            # Show categorization details
-                            col1, col2, col3 = st.columns(3)
-                            col1.metric("Category", result['category'])
-                            col2.metric("Confidence", f"{result['confidence']:.1f}%")
-                            col3.metric("Urgency", result['urgency'])
-                            
-                            # Show suggested solution from KB
-                            if result['category'] in kb:
-                                st.info(f"💡 **Suggested Solution:** {kb[result['category']]}")
-                            
-                            st.success("✅ Ticket logged successfully!")
+                        new_ticket_id = db.add_ticket(
+                            st.session_state.user_id, st.session_state.user_name, t_title, t_desc,
+                            result['category'], result['urgency'],
+                            confidence=result['confidence'], routing_status=result['status'])
+
+                        col1, col2, col3 = st.columns(3)
+                        col1.metric("Category", result['category'])
+                        col2.metric("Confidence", f"{result['confidence']:.1f}%")
+                        col3.metric("Urgency", result['urgency'])
+
+                        if result['category'] in kb:
+                            st.info(f"💡 **Suggested Solution:** {kb[result['category']]}")
+
+                        if result['needs_review']:
+                            st.warning(f"🔎 Ticket {new_ticket_id} logged. The AI is not fully sure about the "
+                                       "category, so a support agent will verify it.")
                         else:
-                            st.error("❌ Ticket rejected: Too low confidence. Please provide more details about your IT issue.")
+                            st.success(f"✅ Ticket {new_ticket_id} logged and categorised automatically.")
             elif not t_title:
                 st.warning("⚠️ Please provide a ticket title.")
             else:
@@ -234,6 +231,22 @@ else:
         # ============= TAB 1: SUPPORT MANAGEMENT CONSOLE =============
         with tab1:
             st.subheader("🎫 Support Management Console")
+
+            # --- Review queue: tickets the AI was not sure about (human-in-the-loop) ---
+            review_rows = db.get_tickets_needing_review()
+            with st.expander(f"🔎 Review queue: AI-uncertain tickets ({len(review_rows)})", expanded=bool(review_rows)):
+                if not review_rows:
+                    st.caption("Nothing to review right now.")
+                for rid, rticket, rtitle, rdesc, rcat, rconf in review_rows:
+                    st.markdown(f"**{rticket}** | {rtitle} | AI suggests **{rcat}** ({(rconf or 0):.0f}%)")
+                    st.caption((rdesc or "")[:300])
+                    rc1, rc2 = st.columns([3, 1])
+                    default_idx = engine.labels.index(rcat) if rcat in engine.labels else 0
+                    chosen = rc1.selectbox("Correct category", engine.labels, index=default_idx, key=f"rv_cat_{rid}")
+                    if rc2.button("Confirm", key=f"rv_ok_{rid}"):
+                        db.resolve_review(rid, chosen, rcat, rconf)
+                        st.rerun()
+                    st.divider()
             
             # Filter options for Support/Admin
             col1, col2, col3 = st.columns(3)

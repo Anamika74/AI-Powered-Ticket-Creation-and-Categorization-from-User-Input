@@ -31,3 +31,7 @@ ner_annotation_sample.csv
 # --- Temporary Logs & Misc ---
 *.log
 .DS_Store
+service_desk.db
+.venv/
+__pycache__/
+.pytest_cache/

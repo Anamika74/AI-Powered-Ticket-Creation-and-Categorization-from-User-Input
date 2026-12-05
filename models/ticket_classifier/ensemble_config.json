@@ -1,0 +1,21 @@
+{
+  "base_model": "distilbert-base-uncased",
+  "max_len": 128,
+  "blend_weight_bert": 0.3,
+  "temperature": 1.2000000000000006,
+  "t_high": 0.606,
+  "t_low": 0.24,
+  "auto_target_accuracy": 0.95,
+  "review_target_accuracy": 0.8,
+  "labels": [
+    "Access",
+    "Administrative rights",
+    "HR Support",
+    "Hardware",
+    "Internal Project",
+    "Miscellaneous",
+    "Purchase",
+    "Storage"
+  ],
+  "quick_test": false
+}

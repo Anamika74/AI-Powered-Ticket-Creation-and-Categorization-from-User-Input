@@ -1,10 +1,27 @@
-streamlit
+# Core Data Science
 pandas
 numpy
 matplotlib
 seaborn
+
+# Machine Learning & AI
 torch
 transformers==4.37.2
 tf-keras
 joblib
-scikit-learn==1.5.1
+scikit-learn
+spacy
+protobuf==3.20.3
+
+# Web Application
+streamlit
+
+# Utilities
+langdetect
+# Fixed core versions to prevent Altair and Protobuf conflicts
+streamlit>=1.35.0
+altair<5
+protobuf==3.20.3
+
+# CPU-optimized AI libraries
+--extra-index-url https://download.pytorch.org/whl/cpu
